@@ -1,7 +1,7 @@
 import array
 import ctypes
 
-from freetyping.winapi import (
+from .winapi import (
     INPUT,
     INPUT_KEYBOARD,
     KEYBDINPUT,
