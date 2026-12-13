@@ -12,92 +12,45 @@ from .winapi import (
 )
 
 
-def send_line(text: str) -> None:
-    """Send a single line of text.
+def _make_key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:
+    inp = INPUT(type=INPUT_KEYBOARD)
+    inp.union.ki = KEYBDINPUT(wVk=vk, wScan=scan, dwFlags=flags)
+    return inp
 
-    Args:
-        text: The line content to type (line breaks should not included).
 
-    Raises:
-        OSError: Raise OSError when fewer input events were sent than expected.
-    """
-    inputs = []
+def _key_stroke(vk: int = 0, scan: int = 0, flags: int = 0) -> list[INPUT]:
+    return [
+        _make_key(vk, scan, flags),
+        _make_key(vk, scan, flags | KEYEVENTF_KEYUP),
+    ]
 
+
+def _send_inputs(inputs: list[INPUT]) -> None:
+    if len(inputs) == 0:
+        return
+    arr = (INPUT * len(inputs))(*inputs)
+    if SendInput(len(inputs), arr, ctypes.sizeof(INPUT)) != len(inputs):
+        raise OSError(ctypes.get_last_error())
+
+
+def _send_line(text: str) -> None:
+    """Send a single line of text (without line breaks)."""
     chars = array.array("H", text.encode("utf-16-le"))
-    for char in chars:
-        key_down = INPUT()
-        key_down.type = INPUT_KEYBOARD
-        key_down.union.ki = KEYBDINPUT(
-            wVk=0,
-            wScan=char,
-            dwFlags=KEYEVENTF_UNICODE,
-            time=0,
-            dwExtraInfo=0,
-        )
-        inputs.append(key_down)
-
-        key_up = INPUT()
-        key_up.type = INPUT_KEYBOARD
-        key_up.union.ki = KEYBDINPUT(
-            wVk=0,
-            wScan=char,
-            dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
-            time=0,
-            dwExtraInfo=0,
-        )
-        inputs.append(key_up)
-
-    n = SendInput(len(inputs), (INPUT * len(inputs))(*inputs), ctypes.sizeof(INPUT))
-    if n != len(inputs):
-        raise OSError(ctypes.get_last_error())
+    inputs = [
+        inp for char in chars for inp in _key_stroke(scan=char, flags=KEYEVENTF_UNICODE)
+    ]
+    _send_inputs(inputs)
 
 
-def press_enter() -> None:
-    """Send an Enter key stroke.
-
-    Raises:
-        OSError: Raise OSError when fewer input events were sent than expected.
-    """
-    inputs = []
-
-    enter_down = INPUT()
-    enter_down.type = INPUT_KEYBOARD
-    enter_down.union.ki = KEYBDINPUT(
-        wVk=VK_RETURN,
-        wScan=0,
-        dwFlags=0,
-        time=0,
-        dwExtraInfo=0,
-    )
-    inputs.append(enter_down)
-
-    enter_up = INPUT()
-    enter_up.type = INPUT_KEYBOARD
-    enter_up.union.ki = KEYBDINPUT(
-        wVk=VK_RETURN,
-        wScan=0,
-        dwFlags=KEYEVENTF_KEYUP,
-        time=0,
-        dwExtraInfo=0,
-    )
-    inputs.append(enter_up)
-
-    n = SendInput(len(inputs), (INPUT * len(inputs))(*inputs), ctypes.sizeof(INPUT))
-    if n != len(inputs):
-        raise OSError(ctypes.get_last_error())
+def _press_enter() -> None:
+    """Send an Enter key stroke."""
+    _send_inputs(_key_stroke(vk=VK_RETURN))
 
 
 def send_text(text: str) -> None:
-    """Simulate keyboard input for any characters, supporting non-ASCII characters and multi-line text.
-
-    Args:
-        text: The text to type.
-
-    Raises:
-        OSError: Raise OSError when fewer input events were sent than expected.
-    """
+    """Simulate keyboard input for any text, supporting Unicode and multi-line text."""
     lines = text.splitlines()
     for i, line in enumerate(lines):
-        send_line(line)
-        if i != len(lines) - 1:
-            press_enter()
+        _send_line(line)
+        if i < len(lines) - 1:
+            _press_enter()
