@@ -23,13 +23,13 @@ Before you begin, please make sure you have [Python](https://www.python.org/down
 Run the following command:
 
 ```bash
-pip install freetyping-1.0.0-py3-none-any.whl
+pip install freetyping-1.1.0-py3-none-any.whl
 ```
 
 Or use uv:
 
 ```bash
-uv add ./freetyping-1.0.0-py3-none-any.whl
+uv add ./freetyping-1.1.0-py3-none-any.whl
 ```
 
 ### Building from Source
